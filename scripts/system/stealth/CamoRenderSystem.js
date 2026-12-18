@@ -1,21 +1,31 @@
 import { System } from "../System.js";
 import { spriteLayers } from "../utils/spriteLayers.js";
 import { clamp } from "../utils/stealth/geometry.js";
-import { isAlive, now } from "../utils/stealth/world.js";
+import { now } from "../utils/stealth/world.js";
 
-const rgb = (c, k = 1) => ((Math.round(c.r * k) << 16) | (Math.round(c.g * k) << 8) | Math.round(c.b * k)) >>> 0;
+const rgb = (c, k = 1) => ((Math.round(clamp(c.r * k, 0, 255)) << 16) | (Math.round(clamp(c.g * k, 0, 255)) << 8) | Math.round(clamp(c.b * k, 0, 255))) >>> 0;
+const INK = 0x05070a;
+const SKIN = 0xd9ae88;
+const BANDANA = 0xc8402e;
+const BANDANA_DARK = 0x8a2a1f;
+const STRIDE_LEN = 15; // px travelled per full limb cycle
+const CRAWL_LEN = 22;
 
-// Draws the player as the camouflage suit: an ink outline with the inside taking on the colour of the ground. It is
-// the visual twin of ExposureSystem: how solid the fill is follows how exposed you are, so a still, well-hidden
-// player is mostly outline, and one walking across open ground is a solid figure. Speckle in the fill is fixed
-// per body so it does not shimmer. Pure presentation; it reads the components and writes nothing back.
+// Draws the player as the camouflage suit: an ink outline with the suit taking on the colour of the ground. It is the
+// visual twin of ExposureSystem: how solid the suit is follows how exposed you are, so a still, well-hidden player is
+// mostly outline, and one walking across open ground is a solid figure. The head (skin, red bandana with trailing
+// tails) stays clear so you can always find yourself. Limbs animate from distance travelled: arms and legs swing
+// when walking and creeping, and in a crawl the elbows and knees alternate while the body snakes along.
+// Pure presentation; it reads the components and writes nothing back.
 export class CamoRenderSystem extends System {
   constructor() {
     super();
     this.entities = this.entityManager.registerSystem(this, ["PlayerComponent", "CamouflageComponent", "ExposureComponent", "StanceComponent", "MoveComponent", "Position"]);
     this.gfx = game.add.graphics(0, 0);
     spriteLayers.fg3.add(this.gfx);
-    this.specks = Array.from({ length: 14 }, (_, i) => ({ a: i * 2.4, r: 0.15 + ((i * 37) % 10) / 14, s: 0.8 + ((i * 53) % 10) / 9 }));
+    this.specks = Array.from({ length: 12 }, (_, i) => ({ a: i * 2.4, r: 0.2 + ((i * 37) % 10) / 14, s: 0.8 + ((i * 53) % 10) / 9 }));
+    this.phase = 0;
+    this.last = null;
   }
 
   update() {
@@ -28,26 +38,36 @@ export class CamoRenderSystem extends System {
       const ex = e.getComponent("ExposureComponent");
       const st = e.getComponent("StanceComponent");
       const t = now();
+      const crawl = st.stance === "crawl";
+
+      // limb cycle follows distance travelled, so feet and hands never skate
+      if (this.last) this.phase += Math.hypot(pos.x - this.last.x, pos.y - this.last.y) / (crawl ? CRAWL_LEN : STRIDE_LEN) * Math.PI * 2;
+      this.last = { x: pos.x, y: pos.y };
+      const swing = Math.sin(this.phase);
+      const moving = move.moving;
+
       const f = move.facing;
       const cos = Math.cos(f);
       const sin = Math.sin(f);
       // body-space (x forward, y to the right) to world
       const P = (x, y) => [pos.x + x * cos - y * sin, pos.y + x * sin + y * cos];
-      const crawl = st.stance === "crawl";
-      const alive = isAlive(e);
-      const fill = clamp(0.4 + 0.6 * ex.value, 0.4, 1);
-      const breathe = camo.hide > 0.5 ? 0.5 + 0.5 * Math.sin(t * 2.2) : 0;
+      const fill = clamp(0.55 + 0.45 * ex.value, 0.55, 1);
+      const suit = (k = 1) => rgb(camo.color, k);
 
-      // contact shadow
-      g.beginFill(0x000000, 0.28);
-      g.drawEllipse(pos.x + 2, pos.y + 4, crawl ? 20 : 15, crawl ? 9 : 12);
-      g.endFill();
-
-      const shape = (rx, ry, ox, oy, k, a) => {
+      const limb = (x1, y1, x2, y2, w, color, k = 1) => {
+        const [ax, ay] = P(x1, y1);
+        const [bx, by] = P(x2, y2);
+        g.lineStyle(w + 2.4, INK, 0.95);
+        g.moveTo(ax, ay);
+        g.lineTo(bx, by);
+        g.lineStyle(w, color, fill * k);
+        g.moveTo(ax, ay);
+        g.lineTo(bx, by);
+      };
+      const blob = (rx, ry, ox, oy, color, a = 1) => {
         const [cx, cy] = P(ox, oy);
-        g.lineStyle(2.2, 0x05070a, 0.95);
-        g.beginFill(rgb(camo.color, k), a * fill);
-        // rotated ellipse as a polygon
+        g.lineStyle(2.2, INK, 0.95);
+        g.beginFill(color, a);
         const pts = [];
         for (let i = 0; i < 20; i++) {
           const ang = (i / 20) * Math.PI * 2;
@@ -58,34 +78,98 @@ export class CamoRenderSystem extends System {
         g.drawPolygon(pts);
         g.endFill();
       };
+      const hand = (x, y) => blob(2.3, 2.3, x, y, SKIN);
+
+      // the bandana: a band round the head and two tails that stream behind and flutter
+      const bandana = (hx, hy, r) => {
+        const flutter = Math.sin(t * 9 + this.phase) * (moving ? 2.4 : 0.8);
+        blob(r + 0.4, r + 0.4, hx, hy, 0x1c1814); // hair under the band
+        const [ax, ay] = P(hx - r * 0.2, hy - r);
+        const [bx, by] = P(hx - r * 0.2, hy + r);
+        g.lineStyle(4, INK, 1);
+        g.moveTo(ax, ay);
+        g.lineTo(bx, by);
+        g.lineStyle(2.4, BANDANA, 1);
+        g.moveTo(ax, ay);
+        g.lineTo(bx, by);
+        for (const [dy, len] of [[-1.4, 9], [1.4, 7]]) {
+          const [sx, sy] = P(hx - r * 0.2, hy + dy);
+          const [ex2, ey2] = P(hx - r * 0.2 - len, hy + dy * 2.6 + flutter * Math.sign(dy));
+          g.lineStyle(4.2, INK, 1);
+          g.moveTo(sx, sy);
+          g.lineTo(ex2, ey2);
+          g.lineStyle(2.2, BANDANA_DARK, 1);
+          g.moveTo(sx, sy);
+          g.lineTo(ex2, ey2);
+        }
+      };
+
+      // contact shadow
+      g.lineStyle(0);
+      g.beginFill(0x000000, 0.28);
+      g.drawEllipse(pos.x + 2, pos.y + 4, crawl ? 22 : 15, crawl ? 10 : 13);
+      g.endFill();
 
       if (crawl) {
-        // flat on the ground: long and narrow, head forward
-        shape(12, 6.5, -2, 0, 0.9, 0.95);
-        shape(5, 4.8, 9, 0, 1.05, 1);
+        // Prone: the body snakes along, elbows and knees alternate, head up and forward with the bandana trailing.
+        const wig = (moving ? 1 : 0.25) * Math.sin(this.phase);
+        const k = swing * (moving ? 1 : 0.2);
+        // legs trail behind, knees bending alternately
+        limb(-8, 2 + wig, -15 - 3 * k, 5 + 2 * k, 4.4, suit(0.75));
+        limb(-8, -2 + wig, -15 + 3 * k, -5 - 2 * k, 4.4, suit(0.75));
+        limb(-15 - 3 * k, 5 + 2 * k, -20 - 3 * k, 4 + 3 * k, 3.6, suit(0.6));
+        limb(-15 + 3 * k, -5 - 2 * k, -20 + 3 * k, -4 - 3 * k, 3.6, suit(0.6));
+        // torso, in two segments that sway against each other
+        blob(7.5, 5.6, -3, wig * 1.4, suit(0.95));
+        blob(6, 5.4, 5, -wig * 0.8, suit(1.05));
+        // right arm forward holding the tranq pistol, left arm pulling: elbow out, hand forward and back
+        limb(5, 5, 11, 7, 3.6, suit());
+        limb(11, 7, 17, 4.5, 3.2, suit());
+        hand(18, 4.5);
+        limb(5, -5, 9 + 4 * k, -9, 3.6, suit());
+        limb(9 + 4 * k, -9, 14 + 5 * k, -5 - 2 * k, 3.2, suit());
+        hand(15 + 5 * k, -5 - 2 * k);
+        // head, lifted
+        blob(5.2, 5.2, 11, -wig * 0.6, SKIN);
+        bandana(11, -wig * 0.6, 5.2);
       } else {
-        // arms forward (holding the tranq pistol), then shoulders, then head
-        const [ax, ay] = P(7, 6);
-        const [bx, by] = P(16, 4.5);
-        g.lineStyle(4, 0x05070a, 0.7 + 0.3 * fill);
-        g.moveTo(ax, ay);
-        g.lineTo(bx, by);
-        g.lineStyle(2.4, rgb(camo.color, 0.9), fill);
-        g.moveTo(ax, ay);
-        g.lineTo(bx, by);
-        shape(6.2, st.stance === "creep" ? 9 : 10.4, -1, 0, 0.9, 0.95);
-        shape(5.2, 5.2, 2.5, 0, 1.08, 1);
+        const amp = moving ? (st.stance === "creep" ? 3.2 : 5) : 0;
+        const bob = moving ? Math.abs(swing) * 0.6 : 0;
+        // legs: feet swing fore and aft
+        limb(0, 3, amp * swing, 3.6, 4.6, suit(0.7));
+        limb(0, -3, -amp * swing, -3.6, 4.6, suit(0.7));
+        blob(2.8, 2.4, amp * swing + 1.5, 3.6, 0x14180f);
+        blob(2.8, 2.4, -amp * swing + 1.5, -3.6, 0x14180f);
+        // off arm swings opposite the legs; gun arm stays out front
+        limb(0, -7, 3 - amp * 0.7 * swing, -10, 4, suit(0.9));
+        hand(4 - amp * 0.7 * swing, -10.4);
+        // torso: shoulders wider than the waist, with a darker chest rig stripe
+        blob(5.8, 10, -1 + bob * 0.3, 0, suit(0.95));
+        blob(3.4, 6.4, -1.5, 0, suit(0.7), 0.9 * fill);
+        // gun arm out front, the tranq pistol in the hand
+        limb(1, 7.5, 10, 4.2, 4, suit(0.9));
+        hand(11, 4.2);
+        const [px, py] = P(11, 4.2);
+        const [qx, qy] = P(20, 4.2);
+        g.lineStyle(4.4, INK, 1);
+        g.moveTo(px, py);
+        g.lineTo(qx, qy);
+        g.lineStyle(2, 0x59616b, 1);
+        g.moveTo(px, py);
+        g.lineTo(qx, qy);
+        // head over the shoulders
+        blob(5.4, 5.4, 2.5, 0, SKIN);
+        bandana(2.5, 0, 5.4);
       }
 
-      // suit speckle: a mottled pattern of lighter and darker ground colour inside the shape
+      // suit speckle: a mottled pattern of lighter and darker ground colour on the body
       g.lineStyle(0);
       for (const s of this.specks) {
-        const [sx, sy] = P(Math.cos(s.a) * 5 * s.r * (crawl ? 2 : 1), Math.sin(s.a) * 8 * s.r * (crawl ? 0.6 : 1));
-        g.beginFill(rgb(camo.color, s.a % 2 > 1 ? 1.3 : 0.65), 0.55 * fill);
-        g.drawCircle(sx, sy, s.s * (crawl ? 1.3 : 1.7));
+        const [sx, sy] = crawl ? P(-6 + Math.cos(s.a) * 7 * s.r, Math.sin(s.a) * 4 * s.r) : P(-1 + Math.cos(s.a) * 3.4 * s.r, Math.sin(s.a) * 7 * s.r);
+        g.beginFill(rgb(camo.color, s.a % 2 > 1 ? 1.35 : 0.6), 0.6 * fill);
+        g.drawCircle(sx, sy, s.s * 1.5);
         g.endFill();
       }
-      if (!alive) g.alpha = 0.5;
     }
   }
 }
