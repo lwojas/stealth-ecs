@@ -1,0 +1,16 @@
+{
+  "name": "canopy",
+  "version": "1.0.0",
+  "description": "CANOPY: a jungle stealth prototype on a 2D ECS engine",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "lite-server"
+  },
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "lite-server": "^2.6.1"
+  }
+}
