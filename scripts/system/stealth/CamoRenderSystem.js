@@ -8,7 +8,7 @@ const INK = 0x05070a;
 const SKIN = 0xd9ae88;
 const BANDANA = 0xc8402e;
 const BANDANA_DARK = 0x8a2a1f;
-const STRIDE_LEN = 15; // px travelled per full limb cycle
+const STRIDE_LEN = 30; // px travelled per full limb cycle
 const CRAWL_LEN = 22;
 
 // Draws the player as the camouflage suit: an ink outline with the suit taking on the colour of the ground. It is the
