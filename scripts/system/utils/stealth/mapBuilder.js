@@ -173,13 +173,17 @@ function lightBase(spec, nav, terrain, buildings, trees) {
     }
   }
   for (const t of trees) {
-    for (let cy = nav.cellOf(t.y - t.r); cy <= nav.cellOf(t.y + t.r); cy++) {
-      for (let cx = nav.cellOf(t.x - t.r); cx <= nav.cellOf(t.x + t.r); cx++) {
+    // the crown is raised above the trunk (see mapArt.js), and so is the shade it casts on what is underneath
+    const sx = t.x;
+    const sy = t.y - t.r * 0.55;
+    const sr = t.r * 0.9;
+    for (let cy = nav.cellOf(sy - sr); cy <= nav.cellOf(sy + sr); cy++) {
+      for (let cx = nav.cellOf(sx - sr); cx <= nav.cellOf(sx + sr); cx++) {
         if (!nav.inBounds(cx, cy)) continue;
-        const d = Math.hypot(nav.centerOf(cx) - t.x, nav.centerOf(cy) - t.y);
-        if (d > t.r * 0.95) continue;
+        const d = Math.hypot(nav.centerOf(cx) - sx, nav.centerOf(cy) - sy);
+        if (d > sr * 0.95) continue;
         const i = nav.idx(cx, cy);
-        base[i] = Math.min(base[i], d < t.r * 0.6 ? amb.canopy : (amb.canopy + amb.outdoor) / 2);
+        base[i] = Math.min(base[i], d < sr * 0.6 ? amb.canopy : (amb.canopy + amb.outdoor) / 2);
       }
     }
   }

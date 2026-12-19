@@ -10,58 +10,83 @@ import { noise2 } from "./mapBuilder.js";
 const CELL = 20;
 const INK = palette.ink;
 
+// A three-blade tuft, inked: the flat, readable grass mark the characters' style calls for
+function tuft(ctx, x, y, base, rnd, big = 1) {
+  const h = (3 + rnd() * 2) * big;
+  ctx.lineCap = "round";
+  for (const [dx, lean, k] of [[-1.8, -1.4, -0.3], [0, 0.2, 0.18], [1.8, 1.4, -0.3]]) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x + dx, y);
+    ctx.lineTo(x + dx + lean, y - h);
+    ctx.stroke();
+    ctx.strokeStyle = shade(base, k > 0 ? 0.3 : 0.12);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + dx, y);
+    ctx.lineTo(x + dx + lean, y - h);
+    ctx.stroke();
+  }
+  ctx.lineCap = "butt";
+}
+
+function leaf(ctx, x, y, ang, len, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-len, 0);
+  ctx.quadraticCurveTo(0, -len * 0.55, len, 0);
+  ctx.quadraticCurveTo(0, len * 0.55, -len, 0);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 function detail(ctx, kind, x, y, rnd, base) {
   switch (kind) {
     case "grass":
+      for (let i = 0; i < 2; i++) if (rnd() > 0.35) tuft(ctx, x + 4 + rnd() * 12, y + 8 + rnd() * 10, base, rnd);
+      break;
     case "undergrowth":
-      for (let i = 0; i < (kind === "grass" ? 4 : 5); i++) {
-        const px = x + rnd() * CELL;
-        const py = y + rnd() * CELL;
-        ctx.strokeStyle = rnd() > 0.5 ? shade(base, 0.16) : shade(base, -0.22);
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(px + (rnd() - 0.5) * 3, py - 3 - rnd() * 3);
-        ctx.stroke();
-      }
-      if (kind === "undergrowth" && rnd() > 0.5) {
-        ctx.fillStyle = shade(base, -0.18);
-        ctx.beginPath();
-        ctx.ellipse(x + rnd() * CELL, y + rnd() * CELL, 4 + rnd() * 3, 2.5 + rnd() * 2, rnd() * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      for (let i = 0; i < 2; i++) tuft(ctx, x + 4 + rnd() * 12, y + 8 + rnd() * 10, shade(base, -0.1), rnd, 1.2);
+      if (rnd() > 0.55) leaf(ctx, x + 5 + rnd() * 10, y + 5 + rnd() * 10, rnd() * 3, 4.5, shade(base, 0.12));
       break;
     case "thicket":
-      for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = shade(base, rnd() * 0.3 - 0.2);
-        ctx.beginPath();
-        ctx.ellipse(x + rnd() * CELL, y + rnd() * CELL, 4 + rnd() * 4, 3 + rnd() * 3, rnd() * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      break;
+      break; // the bushes themselves are drawn over the top (paintCanopy)
     case "dirt":
     case "mud":
     case "gravel":
     case "rock":
-      for (let i = 0; i < (kind === "gravel" ? 7 : 3); i++) {
-        ctx.fillStyle = rnd() > 0.5 ? shade(base, 0.14) : shade(base, -0.2);
-        const s = 1 + rnd() * (kind === "gravel" ? 1.8 : 1.2);
-        ctx.fillRect(x + rnd() * CELL, y + rnd() * CELL, s, s);
+      for (let i = 0; i < (kind === "gravel" ? 6 : 3); i++) {
+        const s = 1.4 + rnd() * (kind === "gravel" ? 1.8 : 1.2);
+        const px = x + rnd() * (CELL - 3);
+        const py = y + rnd() * (CELL - 3);
+        ctx.fillStyle = INK;
+        ctx.fillRect(px - 0.7, py - 0.7, s + 1.4, s + 1.4);
+        ctx.fillStyle = rnd() > 0.5 ? shade(base, 0.22) : shade(base, -0.12);
+        ctx.fillRect(px, py, s, s);
       }
       break;
     case "water":
-      ctx.strokeStyle = alpha("#bfe3ea", 0.22);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      const px = x + rnd() * CELL;
-      const py = y + rnd() * CELL;
-      ctx.moveTo(px, py);
-      ctx.quadraticCurveTo(px + 5, py - 2, px + 10, py);
-      ctx.stroke();
+      ctx.strokeStyle = alpha("#d6f0f2", 0.5);
+      ctx.lineWidth = 1.2;
+      if (rnd() > 0.45) {
+        const px = x + 2 + rnd() * 8;
+        const py = y + 4 + rnd() * 12;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.quadraticCurveTo(px + 4, py - 2.5, px + 8, py);
+        ctx.stroke();
+      }
       break;
     case "planks":
-      ctx.strokeStyle = shade(base, -0.4);
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = shade(base, -0.5);
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(x, y + 10);
       ctx.lineTo(x + CELL, y + 10);
@@ -69,7 +94,7 @@ function detail(ctx, kind, x, y, rnd, base) {
       break;
     case "concrete":
     case "floor":
-      ctx.strokeStyle = shade(base, -0.18);
+      ctx.strokeStyle = shade(base, -0.22);
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, y + 0.5, CELL, CELL);
       break;
@@ -88,29 +113,32 @@ export function paintGround(spec, built) {
       const y = cy * CELL;
       const kind = terrain.kindAt(x + 10, y + 10);
       const base = terrainKinds[kind].color;
-      const n = noise2(cx * 0.7, cy * 0.7, 3) - 0.5;
-      ctx.fillStyle = shade(base, n * 0.16);
+      const n = Math.round((noise2(cx * 0.5, cy * 0.5, 3) - 0.5) * 5) / 5; // a few flat steps, not a smooth wash
+      ctx.fillStyle = shade(base, n * 0.14);
       ctx.fillRect(x, y, CELL, CELL);
       detail(ctx, kind, x, y, rnd, base);
     }
   }
-  // Soften the seams between kinds with blobs of each side's colour spilled over the border
+  // Inked edges where the ground changes character (a path, a stream bank, a patch of mud or rock)
+  const edgy = new Set(["dirt", "mud", "rock", "water", "gravel"]);
+  ctx.lineCap = "butt";
   for (let cy = 0; cy < nav.rows; cy++) {
     for (let cx = 0; cx < nav.cols; cx++) {
       const kind = terrain.kindAt(cx * CELL + 10, cy * CELL + 10);
-      if (["floor", "concrete", "planks"].includes(kind)) continue;
-      for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
         const other = terrain.kindAt((cx + dx) * CELL + 10, (cy + dy) * CELL + 10);
-        if (other === kind || ["floor", "concrete", "planks"].includes(other)) continue;
-        for (let i = 0; i < 4; i++) {
-          const along = rnd() * CELL;
-          const px = (cx + dx) * CELL + (dx ? 0 : along) + (dx ? (rnd() - 0.6) * 8 : 0);
-          const py = (cy + dy) * CELL + (dy ? 0 : along) + (dy ? (rnd() - 0.6) * 8 : 0);
-          ctx.fillStyle = alpha(terrainKinds[kind].color, 0.9);
-          ctx.beginPath();
-          ctx.ellipse(px, py, 3 + rnd() * 5, 3 + rnd() * 5, rnd() * 3, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        if (other === kind || !edgy.has(kind) || ["floor", "concrete", "planks", "thicket"].includes(other)) continue;
+        if (edgy.has(other) && kind !== "water" && other !== "water") continue;
+        const x = cx * CELL;
+        const y = cy * CELL;
+        ctx.strokeStyle = alpha(INK, kind === "water" ? 0.55 : 0.4);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (dx === 1) { ctx.moveTo(x + CELL - 1, y); ctx.lineTo(x + CELL - 1, y + CELL); }
+        if (dx === -1) { ctx.moveTo(x + 1, y); ctx.lineTo(x + 1, y + CELL); }
+        if (dy === 1) { ctx.moveTo(x, y + CELL - 1); ctx.lineTo(x + CELL, y + CELL - 1); }
+        if (dy === -1) { ctx.moveTo(x, y + 1); ctx.lineTo(x + CELL, y + 1); }
+        ctx.stroke();
       }
     }
   }
@@ -120,34 +148,59 @@ export function paintGround(spec, built) {
   for (const f of spec.fences ?? []) paintFence(ctx, f);
   for (const b of buildings) paintBuilding(ctx, b, nav);
   for (const p of spec.props ?? []) paintProp(ctx, p);
-  for (const t of trees) paintTrunk(ctx, t);
+  for (const t of trees) {
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    ctx.beginPath();
+    ctx.ellipse(t.x + t.r * 0.3, t.y + t.r * 0.12, t.r * 0.8, t.r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   paintCompoundSigns(ctx, spec);
   return c;
 }
 
 function paintBoulder(ctx, b, rnd) {
-  ctx.fillStyle = INK;
+  const lift = b.r * 0.38; // steep view: a block you see the south face of
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
   ctx.beginPath();
-  ctx.ellipse(b.x + 3, b.y + 5, b.r + 3, b.r * 0.9 + 2, 0, 0, Math.PI * 2);
-  ctx.globalAlpha = 0.35;
+  ctx.ellipse(b.x + 4, b.y + lift + 4, b.r + 4, b.r * 0.7, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 1;
-  const g = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.4, 2, b.x, b.y, b.r + 2);
-  g.addColorStop(0, "#a8a79c");
-  g.addColorStop(0.6, "#77766c");
-  g.addColorStop(1, "#4d4c46");
-  ctx.fillStyle = g;
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.8;
+  // south face
+  ctx.fillStyle = "#4f4e48";
   ctx.beginPath();
-  ctx.ellipse(b.x, b.y, b.r, b.r * 0.92, rnd() * 3, 0, Math.PI * 2);
+  ctx.ellipse(b.x, b.y + lift, b.r, b.r * 0.82, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = "rgba(0,0,0,0.25)";
+  // lit top, offset north, with a faceted outline
+  const pts = [];
+  const n = 9;
+  const seed = rnd() * 6;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rr = b.r * (0.86 + 0.14 * Math.sin(a * 3 + seed));
+    pts.push([b.x + Math.cos(a) * rr, b.y - lift * 0.2 + Math.sin(a) * rr * 0.82]);
+  }
+  ctx.fillStyle = "#8d8c80";
+  ctx.beginPath();
+  pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#b3b2a4"; // the lit upper-left facet
+  ctx.beginPath();
+  ctx.moveTo(pts[5][0], pts[5][1]);
+  ctx.lineTo(pts[6][0], pts[6][1]);
+  ctx.lineTo(pts[7][0], pts[7][1]);
+  ctx.lineTo(pts[8][0], pts[8][1]);
+  ctx.lineTo(b.x - b.r * 0.1, b.y - b.r * 0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.35)";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(b.x - b.r * 0.2, b.y - b.r * 0.1);
-  ctx.lineTo(b.x + b.r * 0.2, b.y + b.r * 0.35);
+  ctx.moveTo(b.x + b.r * 0.1, b.y - b.r * 0.1);
+  ctx.lineTo(b.x + b.r * 0.4, b.y + b.r * 0.35);
   ctx.stroke();
 }
 
@@ -341,20 +394,6 @@ function paintProp(ctx, p) {
   }
 }
 
-function paintTrunk(ctx, t) {
-  ctx.fillStyle = "rgba(0,0,0,0.3)";
-  ctx.beginPath();
-  ctx.ellipse(t.x + 3, t.y + 4, 8, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#4a3624";
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(t.x, t.y, 6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-}
-
 function paintCompoundSigns(ctx, spec) {
   // lamp posts / flood poles for every floodlight, and the helipad marking at the landing zone
   for (const l of spec.lights ?? []) {
@@ -401,47 +440,163 @@ function paintCompoundSigns(ctx, spec) {
   }
 }
 
-// What is drawn over people: tree crowns and thicket foliage, translucent so you can still see yourself under them
+// ---- foliage: drawn like the characters and buildings: ink outline, three tones lit from the top-left, and a steep
+// view in which a tall thing shows its south face. A tree is a trunk you see the base of, with the crown raised
+// above it (north on screen) as a cluster of scalloped, outlined leaf masses. Bushes are the same, smaller.
+
+const LEAF = { dark: "#1d3a22", base: "#2f5a2c", mid: "#3d7035", lit: "#5a9444" };
+
+// One foliage mass from overlapping lobes: all lobes stroked in ink first, then filled, so the lobes read as one
+// outlined silhouette; then shaded by clipping to that silhouette (dark underside, lit top-left), then leaf marks.
+function foliageMass(ctx, cx, cy, r, rnd, lobes, tones = LEAF) {
+  const parts = [];
+  for (let i = 0; i < lobes; i++) {
+    const a = (i / lobes) * Math.PI * 2 + rnd() * 0.6;
+    const d = r * (0.38 + rnd() * 0.22);
+    parts.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * 0.85, r: r * (0.42 + rnd() * 0.14) });
+  }
+  parts.push({ x: cx, y: cy, r: r * 0.62 });
+  const path = () => {
+    for (const p of parts) {
+      ctx.moveTo(p.x + p.r, p.y);
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    }
+  };
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  path();
+  ctx.stroke();
+  ctx.fillStyle = tones.base;
+  ctx.beginPath();
+  path();
+  ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  path();
+  ctx.clip();
+  // shade: the underside and right edge, then a lit cap towards the light
+  ctx.fillStyle = tones.dark;
+  ctx.beginPath();
+  ctx.ellipse(cx + r * 0.32, cy + r * 0.5, r * 1.1, r * 0.72, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = tones.base;
+  ctx.beginPath();
+  ctx.ellipse(cx + r * 0.05, cy + r * 0.12, r * 0.92, r * 0.7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = tones.mid;
+  ctx.beginPath();
+  ctx.ellipse(cx - r * 0.18, cy - r * 0.2, r * 0.68, r * 0.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // leaves: pointed clusters, lit ones towards the top-left, dark ones low and right
+  for (let i = 0; i < Math.round(r * 0.9); i++) {
+    const a = rnd() * Math.PI * 2;
+    const d = Math.sqrt(rnd()) * r * 0.85;
+    const lx = cx + Math.cos(a) * d;
+    const ly = cy + Math.sin(a) * d * 0.85;
+    const litness = (-(lx - cx) - (ly - cy)) / (r * 1.4);
+    leaf(ctx, lx, ly, -1.2 + rnd() * 2.4 - (litness > 0 ? 0.4 : -0.4), 2.6 + rnd() * 2.2, litness > 0.1 ? tones.lit : litness > -0.25 ? tones.mid : tones.dark);
+  }
+  // clump seams: a few inked arcs that split the mass into leaf clusters
+  ctx.strokeStyle = alpha(INK, 0.55);
+  ctx.lineWidth = 1.6;
+  for (const p of parts.slice(0, 3)) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * 0.92, 0.3, 1.9);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function stamp(target, source, x, y, a = 1) {
+  target.globalAlpha = a;
+  target.drawImage(source, Math.round(x), Math.round(y));
+  target.globalAlpha = 1;
+}
+
+function treeSprite(t, rnd) {
+  const R = t.r;
+  const crownR = R * 0.82;
+  const w = Math.ceil(R * 2.6);
+  const h = Math.ceil(R * 3.2);
+  const c = canvas(w, h);
+  const ctx = c.getContext("2d");
+  const cx = w / 2;
+  const baseY = h - 14; // where the trunk meets the ground
+  const crownY = baseY - R * 1.0;
+  // trunk: a tapering column with its south face, roots flaring at the foot
+  const tw = 5.5 + R * 0.06;
+  ctx.fillStyle = "#4a3624";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - tw, crownY + crownR * 0.2);
+  ctx.lineTo(cx + tw, crownY + crownR * 0.2);
+  ctx.lineTo(cx + tw + 3.5, baseY - 2);
+  ctx.quadraticCurveTo(cx + tw + 6, baseY + 3, cx + tw + 9, baseY + 4);
+  ctx.lineTo(cx - tw - 9, baseY + 4);
+  ctx.quadraticCurveTo(cx - tw - 6, baseY + 3, cx - tw - 3.5, baseY - 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#6e5236"; // lit left side
+  ctx.fillRect(cx - tw + 1, crownY + crownR * 0.25, tw * 0.7, baseY - crownY - crownR * 0.25 - 4);
+  ctx.fillStyle = "#2f2216"; // shaded right side
+  ctx.fillRect(cx + tw * 0.35, crownY + crownR * 0.25, tw * 0.65, baseY - crownY - crownR * 0.25 - 4);
+  ctx.strokeStyle = alpha(INK, 0.5);
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx - tw * 0.2 + i * 2.6, baseY - 4);
+    ctx.lineTo(cx - tw * 0.2 + i * 2.6 + 0.6, baseY - 12 - i * 3);
+    ctx.stroke();
+  }
+  // crown, raised above the trunk
+  foliageMass(ctx, cx, crownY, crownR, rnd, 7 + Math.floor(R / 16), LEAF);
+  return { c, ox: w / 2, oy: baseY, crownY: crownY - baseY, crownR };
+}
+
+function bushSprite(rnd, size) {
+  const w = Math.ceil(size * 2.8);
+  const h = Math.ceil(size * 2.6);
+  const c = canvas(w, h);
+  const ctx = c.getContext("2d");
+  const cx = w / 2;
+  const cy = h * 0.52;
+  // a low mass sitting on a small shadow, with a short south face under it
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath();
+  ctx.ellipse(cx + 2, cy + size * 0.85, size * 1.05, size * 0.38, 0, 0, Math.PI * 2);
+  ctx.fill();
+  foliageMass(ctx, cx, cy, size, rnd, 5, { dark: "#1c3820", base: "#2c5a2a", mid: "#3a6e34", lit: "#5d9a46" });
+  return { c, ox: w / 2, oy: cy };
+}
+
+// What is drawn over people: tree crowns and thicket bushes, translucent so you can still see yourself under them
 export function paintCanopy(spec, built) {
   const { nav, terrain, trees } = built;
   const c = canvas(spec.width, spec.height);
   const ctx = c.getContext("2d");
   const rnd = seeded((spec.seed ?? 1) + 5);
-  const greens = ["#1f3a1f", "#2c4a26", "#35592c", "#3f6a33"];
-  for (const t of trees) {
-    ctx.globalAlpha = 0.5;
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(t.x + 4, t.y + 6, t.r * 0.95, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 0.58;
-    const lobes = 7 + Math.floor(t.r / 14);
-    for (let i = 0; i < lobes; i++) {
-      const a = (i / lobes) * Math.PI * 2 + rnd();
-      const d = t.r * (0.35 + rnd() * 0.45);
-      ctx.fillStyle = greens[Math.floor(rnd() * greens.length)];
-      ctx.beginPath();
-      ctx.arc(t.x + Math.cos(a) * d, t.y + Math.sin(a) * d, t.r * (0.34 + rnd() * 0.2), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = greens[2];
-    ctx.beginPath();
-    ctx.arc(t.x - 4, t.y - 4, t.r * 0.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Thicket: leafy clumps over every thicket cell
-  ctx.globalAlpha = 0.62;
+
+  // Bushes: a few variants stamped over every thicket cell, back to front so the southern ones overlap the northern
+  const variants = [0, 1, 2, 3, 4].map((i) => bushSprite(seeded(40 + i), 15 + (i % 3) * 3));
+  const bushes = [];
   for (let cy = 0; cy < nav.rows; cy++) {
     for (let cx = 0; cx < nav.cols; cx++) {
       if (terrain.kindAt(cx * CELL + 10, cy * CELL + 10) !== "thicket") continue;
-      for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = greens[Math.floor(rnd() * greens.length)];
-        ctx.beginPath();
-        ctx.ellipse(cx * CELL + rnd() * CELL, cy * CELL + rnd() * CELL, 6 + rnd() * 6, 5 + rnd() * 5, rnd() * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      if (rnd() > 0.7) continue;
+      bushes.push({ x: cx * CELL + 4 + rnd() * 12, y: cy * CELL + 4 + rnd() * 12, v: variants[Math.floor(rnd() * variants.length)] });
     }
   }
-  ctx.globalAlpha = 1;
+  bushes.sort((a, b) => a.y - b.y);
+  for (const b of bushes) stamp(ctx, b.v.c, b.x - b.v.ox, b.y - b.v.oy, 0.86);
+
+  const sorted = [...trees].sort((a, b) => a.y - b.y);
+  for (const t of sorted) {
+    const s = treeSprite(t, seeded(Math.floor(t.x * 7 + t.y)));
+    stamp(ctx, s.c, t.x - s.ox, t.y - s.oy, 0.9);
+  }
   return c;
 }
