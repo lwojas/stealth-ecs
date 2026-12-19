@@ -14,3 +14,17 @@ export const lighting = {
 
   fade: 12,
 };
+
+// The humid air. Pure atmosphere: drifting banks of mist that hang low over water and the jungle floor. It is drawn by
+// MistFxSystem and has no effect on detection (guards see through it as they do everywhere else).
+export const mist = {
+  max: 110, // puffs alive at once
+  perSecond: 11, // how many are born per second inside the view
+  lifespan: 11000, // ms
+  alpha: [0.0, 0.3], // fades in to this and back out (a yoyo over the lifespan)
+  scale: [1.1, 2.1], // puffs grow as they drift
+  drift: { x: [4, 14], y: [-4, 3] }, // a faint breeze, px/s
+  margin: 140, // px beyond the screen they are born, so none pop in at the edge
+  // How likely a puff is born over each kind of ground: mist gathers over water and in the dense wet jungle
+  bias: { water: 1, mud: 0.85, thicket: 0.6, undergrowth: 0.55, grass: 0.3, dirt: 0.25, rock: 0.2 },
+};

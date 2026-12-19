@@ -45,6 +45,7 @@ import { LightLevelFxSystem } from "./system/stealth/LightLevelFxSystem.js";
 import { AlertFxSystem } from "./system/stealth/AlertFxSystem.js";
 import { ThrowFxSystem } from "./system/stealth/ThrowFxSystem.js";
 import { FxSystem } from "./system/stealth/FxSystem.js";
+import { MistFxSystem } from "./system/stealth/MistFxSystem.js";
 import { HudSystem } from "./system/stealth/HudSystem.js";
 import { NarrativeView } from "./system/stealth/NarrativeView.js";
 import { DebugOverlaySystem } from "./system/stealth/DebugOverlaySystem.js";
@@ -111,6 +112,7 @@ export function createStealthWorld({ headless = false, seed = runConfig.seed, ma
     systems.alertFx = new AlertFxSystem();
     systems.throwFx = new ThrowFxSystem();
     systems.fx = new FxSystem();
+    systems.mistFx = new MistFxSystem();
     systems.hud = new HudSystem();
     systems.narrativeView = new NarrativeView(systems.narrative);
     systems.debug = new DebugOverlaySystem();
@@ -174,6 +176,7 @@ export function createStealthWorld({ headless = false, seed = runConfig.seed, ma
     s.alertFx?.update();
     s.throwFx?.update();
     s.fx?.update();
+    s.mistFx?.update(realDt);
     s.hud?.update();
     s.narrativeView?.update();
     s.debug?.update();

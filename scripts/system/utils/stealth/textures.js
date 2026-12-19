@@ -52,9 +52,30 @@ function vignette(w, h) {
   return c;
 }
 
+// One soft, irregular puff of mist: a few overlapping radial blobs, so no two particles read as the same circle
+function mistPuff(seed) {
+  const c = canvas(128, 128);
+  const ctx = c.getContext("2d");
+  let k = seed * 9301 + 49297;
+  const rnd = () => (k = (k * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 6; i++) {
+    const x = 40 + rnd() * 48;
+    const y = 46 + rnd() * 36;
+    const r = 26 + rnd() * 22;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, "rgba(226,238,230,0.55)");
+    g.addColorStop(0.55, "rgba(214,230,222,0.22)");
+    g.addColorStop(1, "rgba(210,226,218,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  return c;
+}
+
 export function generateTextures(gameWidth = 1280, gameHeight = 720) {
   registerCharacters();
   register("pickup_box", pickupBox());
   register("terminal", terminal());
   registerLight("vignette", vignette(gameWidth, gameHeight));
+  for (let i = 0; i < 3; i++) registerLight(`mist_${i}`, mistPuff(i + 1));
 }
