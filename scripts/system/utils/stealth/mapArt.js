@@ -15,14 +15,14 @@ function tuft(ctx, x, y, base, rnd, big = 1) {
   const h = (3 + rnd() * 2) * big;
   ctx.lineCap = "round";
   for (const [dx, lean, k] of [[-1.8, -1.4, -0.3], [0, 0.2, 0.18], [1.8, 1.4, -0.3]]) {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = shade(base, -0.28); // a darker green of the ground itself, not ink
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(x + dx, y);
     ctx.lineTo(x + dx + lean, y - h);
     ctx.stroke();
-    ctx.strokeStyle = shade(base, k > 0 ? 0.3 : 0.12);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = shade(base, k > 0 ? 0.1 : 0.03);
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(x + dx, y);
     ctx.lineTo(x + dx + lean, y - h);
@@ -31,13 +31,13 @@ function tuft(ctx, x, y, base, rnd, big = 1) {
   ctx.lineCap = "butt";
 }
 
-function leaf(ctx, x, y, ang, len, fill) {
+function leaf(ctx, x, y, ang, len, fill, line = alpha(INK, 0.28)) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
   ctx.fillStyle = fill;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(-len, 0);
   ctx.quadraticCurveTo(0, -len * 0.55, len, 0);
@@ -50,11 +50,11 @@ function leaf(ctx, x, y, ang, len, fill) {
 function detail(ctx, kind, x, y, rnd, base) {
   switch (kind) {
     case "grass":
-      for (let i = 0; i < 2; i++) if (rnd() > 0.35) tuft(ctx, x + 4 + rnd() * 12, y + 8 + rnd() * 10, base, rnd);
+      for (let i = 0; i < 2; i++) if (rnd() > 0.6) tuft(ctx, x + 4 + rnd() * 12, y + 8 + rnd() * 10, base, rnd);
       break;
     case "undergrowth":
-      for (let i = 0; i < 2; i++) tuft(ctx, x + 4 + rnd() * 12, y + 8 + rnd() * 10, shade(base, -0.1), rnd, 1.2);
-      if (rnd() > 0.55) leaf(ctx, x + 5 + rnd() * 10, y + 5 + rnd() * 10, rnd() * 3, 4.5, shade(base, 0.12));
+      if (rnd() > 0.45) tuft(ctx, x + 4 + rnd() * 12, y + 8 + rnd() * 10, shade(base, -0.05), rnd, 1.2);
+      if (rnd() > 0.75) leaf(ctx, x + 5 + rnd() * 10, y + 5 + rnd() * 10, rnd() * 3, 4.5, shade(base, 0.06), shade(base, -0.3));
       break;
     case "thicket":
       break; // the bushes themselves are drawn over the top (paintCanopy)
@@ -62,13 +62,13 @@ function detail(ctx, kind, x, y, rnd, base) {
     case "mud":
     case "gravel":
     case "rock":
-      for (let i = 0; i < (kind === "gravel" ? 6 : 3); i++) {
+      for (let i = 0; i < (kind === "gravel" ? 4 : 2); i++) {
         const s = 1.4 + rnd() * (kind === "gravel" ? 1.8 : 1.2);
         const px = x + rnd() * (CELL - 3);
         const py = y + rnd() * (CELL - 3);
-        ctx.fillStyle = INK;
-        ctx.fillRect(px - 0.7, py - 0.7, s + 1.4, s + 1.4);
-        ctx.fillStyle = rnd() > 0.5 ? shade(base, 0.22) : shade(base, -0.12);
+        ctx.fillStyle = shade(base, -0.3);
+        ctx.fillRect(px - 0.5, py - 0.5, s + 1, s + 1);
+        ctx.fillStyle = rnd() > 0.5 ? shade(base, 0.12) : shade(base, -0.1);
         ctx.fillRect(px, py, s, s);
       }
       break;
@@ -448,7 +448,7 @@ const LEAF = { dark: "#1d3a22", base: "#2f5a2c", mid: "#3d7035", lit: "#5a9444" 
 
 // One foliage mass from overlapping lobes: all lobes stroked in ink first, then filled, so the lobes read as one
 // outlined silhouette; then shaded by clipping to that silhouette (dark underside, lit top-left), then leaf marks.
-function foliageMass(ctx, cx, cy, r, rnd, lobes, tones = LEAF) {
+function foliageMass(ctx, cx, cy, r, rnd, lobes, tones = LEAF, outline = 3.2) {
   const parts = [];
   for (let i = 0; i < lobes; i++) {
     const a = (i / lobes) * Math.PI * 2 + rnd() * 0.6;
@@ -463,8 +463,8 @@ function foliageMass(ctx, cx, cy, r, rnd, lobes, tones = LEAF) {
     }
   };
   ctx.lineJoin = "round";
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = outline < 3 ? alpha(INK, 0.55) : INK;
+  ctx.lineWidth = outline;
   ctx.beginPath();
   path();
   ctx.stroke();
@@ -496,11 +496,11 @@ function foliageMass(ctx, cx, cy, r, rnd, lobes, tones = LEAF) {
     const lx = cx + Math.cos(a) * d;
     const ly = cy + Math.sin(a) * d * 0.85;
     const litness = (-(lx - cx) - (ly - cy)) / (r * 1.4);
-    leaf(ctx, lx, ly, -1.2 + rnd() * 2.4 - (litness > 0 ? 0.4 : -0.4), 2.6 + rnd() * 2.2, litness > 0.1 ? tones.lit : litness > -0.25 ? tones.mid : tones.dark);
+    leaf(ctx, lx, ly, -1.2 + rnd() * 2.4 - (litness > 0 ? 0.4 : -0.4), 2.6 + rnd() * 2.2, litness > 0.1 ? tones.lit : litness > -0.25 ? tones.mid : tones.dark, alpha(tones.dark, 0.5));
   }
   // clump seams: a few inked arcs that split the mass into leaf clusters
-  ctx.strokeStyle = alpha(INK, 0.55);
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = alpha(tones.dark, 0.55);
+  ctx.lineWidth = 1.3;
   for (const p of parts.slice(0, 3)) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.r * 0.92, 0.3, 1.9);
@@ -569,7 +569,7 @@ function bushSprite(rnd, size) {
   ctx.beginPath();
   ctx.ellipse(cx + 2, cy + size * 0.85, size * 1.05, size * 0.38, 0, 0, Math.PI * 2);
   ctx.fill();
-  foliageMass(ctx, cx, cy, size, rnd, 5, { dark: "#1c3820", base: "#2c5a2a", mid: "#3a6e34", lit: "#5d9a46" });
+  foliageMass(ctx, cx, cy, size, rnd, 5, { dark: "#1c3820", base: "#2c5a2a", mid: "#33642f", lit: "#4a8239" }, 2);
   return { c, ox: w / 2, oy: cy };
 }
 
@@ -586,7 +586,7 @@ export function paintCanopy(spec, built) {
   for (let cy = 0; cy < nav.rows; cy++) {
     for (let cx = 0; cx < nav.cols; cx++) {
       if (terrain.kindAt(cx * CELL + 10, cy * CELL + 10) !== "thicket") continue;
-      if (rnd() > 0.7) continue;
+      if (rnd() > 0.55) continue;
       bushes.push({ x: cx * CELL + 4 + rnd() * 12, y: cy * CELL + 4 + rnd() * 12, v: variants[Math.floor(rnd() * variants.length)] });
     }
   }
