@@ -22,7 +22,7 @@ export const mist = {
   perSecond: 11, // how many are born per second inside the view
   lifespan: 11000, // ms
   alpha: [0.0, 0.3], // fades in to this and back out (a yoyo over the lifespan)
-  scale: [1.1, 2.1], // puffs grow as they drift
+  scale: [1.1, 4.2], // puffs grow as they drift
   drift: { x: [4, 14], y: [-4, 3] }, // a faint breeze, px/s
   margin: 140, // px beyond the screen they are born, so none pop in at the edge
   // How likely a puff is born over each kind of ground: mist gathers over water and in the dense wet jungle
