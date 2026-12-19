@@ -107,7 +107,17 @@ export class CamoRenderSystem extends System {
       // contact shadow
       g.lineStyle(0);
       g.beginFill(0x000000, 0.28);
-      g.drawEllipse(pos.x + 2, pos.y + 4, crawl ? 22 : 15, crawl ? 10 : 13);
+      // an ellipse in body space, so it turns with the player; the light offset stays in world space
+      const rx = crawl ? 22 : 13;
+      const ry = crawl ? 10 : 15;
+      const shadow = [];
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const lx = Math.cos(a) * rx - (crawl ? 4 : 0);
+        const ly = Math.sin(a) * ry;
+        shadow.push(pos.x + 2 + lx * cos - ly * sin, pos.y + 4 + lx * sin + ly * cos);
+      }
+      g.drawPolygon(shadow);
       g.endFill();
 
       if (crawl) {
