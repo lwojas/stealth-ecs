@@ -453,7 +453,7 @@ function foliageMass(ctx, cx, cy, r, rnd, lobes, tones = LEAF, outline = 3.2) {
   for (let i = 0; i < lobes; i++) {
     const a = (i / lobes) * Math.PI * 2 + rnd() * 0.6;
     const d = r * (0.38 + rnd() * 0.22);
-    parts.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * 0.85, r: r * (0.42 + rnd() * 0.14) });
+    parts.push({ x: cx + Math.cos(a) * d * 1.08, y: cy + Math.sin(a) * d * 0.78, r: r * (0.42 + rnd() * 0.14) });
   }
   parts.push({ x: cx, y: cy, r: r * 0.62 });
   const path = () => {
@@ -525,35 +525,63 @@ function treeSprite(t, rnd) {
   const cx = w / 2;
   const baseY = h - 14; // where the trunk meets the ground
   const crownY = baseY - R * 1.0;
-  // trunk: a tapering column with its south face, roots flaring at the foot
+  // trunk: a cylinder seen from above and in front. Its foot is the near half of an ellipse lying on the ground,
+  // so the base curves towards the viewer instead of ending in a flat line; the roots flare out along that curve.
   const tw = 5.5 + R * 0.06;
-  ctx.fillStyle = "#4a3624";
+  const top = crownY + crownR * 0.2;
+  const foot = (rx) => rx * 0.46; // vertical radius of a ground-plane ellipse of half-width rx
+  const fx = tw + 6; // the flare at the foot
+  ctx.fillStyle = "rgba(0,0,0,0.28)"; // contact shadow where it meets the ground
+  ctx.beginPath();
+  ctx.ellipse(cx + 3, baseY + 2, fx + 4, foot(fx + 4), 0, 0, Math.PI * 2);
+  ctx.fill();
+  const trunk = () => {
+    ctx.beginPath();
+    ctx.moveTo(cx - tw, top);
+    ctx.lineTo(cx + tw, top);
+    ctx.quadraticCurveTo(cx + tw + 1, baseY - 8, cx + fx, baseY); // right flare
+    ctx.ellipse(cx, baseY, fx, foot(fx), 0, 0, Math.PI, false); // the rounded foot: right to left along the front
+    ctx.quadraticCurveTo(cx - tw - 1, baseY - 8, cx - tw, top); // left flare
+    ctx.closePath();
+  };
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cx - tw, crownY + crownR * 0.2);
-  ctx.lineTo(cx + tw, crownY + crownR * 0.2);
-  ctx.lineTo(cx + tw + 3.5, baseY - 2);
-  ctx.quadraticCurveTo(cx + tw + 6, baseY + 3, cx + tw + 9, baseY + 4);
-  ctx.lineTo(cx - tw - 9, baseY + 4);
-  ctx.quadraticCurveTo(cx - tw - 6, baseY + 3, cx - tw - 3.5, baseY - 2);
-  ctx.closePath();
+  ctx.fillStyle = "#4a3624";
+  trunk();
   ctx.fill();
-  ctx.stroke();
+  ctx.save();
+  trunk();
+  ctx.clip();
   ctx.fillStyle = "#6e5236"; // lit left side
-  ctx.fillRect(cx - tw + 1, crownY + crownR * 0.25, tw * 0.7, baseY - crownY - crownR * 0.25 - 4);
+  ctx.fillRect(cx - fx - 2, top, fx * 0.95, baseY - top + foot(fx) + 3);
   ctx.fillStyle = "#2f2216"; // shaded right side
-  ctx.fillRect(cx + tw * 0.35, crownY + crownR * 0.25, tw * 0.65, baseY - crownY - crownR * 0.25 - 4);
-  ctx.strokeStyle = alpha(INK, 0.5);
+  ctx.fillRect(cx + tw * 0.2, top, fx + 4, baseY - top + foot(fx) + 3);
+  // shade wraps under the curve of the foot
+  ctx.fillStyle = alpha("#05070a", 0.28);
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + foot(fx) * 0.55, fx + 2, foot(fx) * 0.9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // bark lines follow the cylinder
+  ctx.strokeStyle = alpha(INK, 0.4);
   ctx.lineWidth = 1;
-  for (let i = 0; i < 3; i++) {
+  for (const k of [-0.55, 0, 0.5]) {
     ctx.beginPath();
-    ctx.moveTo(cx - tw * 0.2 + i * 2.6, baseY - 4);
-    ctx.lineTo(cx - tw * 0.2 + i * 2.6 + 0.6, baseY - 12 - i * 3);
+    ctx.moveTo(cx + tw * k, top + 3);
+    ctx.quadraticCurveTo(cx + tw * k * 1.1, baseY - 10, cx + fx * k * 1.05, baseY + foot(fx) * 0.8);
     ctx.stroke();
   }
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  trunk();
+  ctx.stroke();
   // crown, raised above the trunk
   foliageMass(ctx, cx, crownY, crownR, rnd, 7 + Math.floor(R / 16), LEAF);
+  // the underside of the crown, where it overhangs the trunk, falls into shade
+  ctx.fillStyle = alpha("#0b1a0e", 0.5);
+  ctx.beginPath();
+  ctx.ellipse(cx, crownY + crownR * 0.78, crownR * 0.62, crownR * 0.2, 0, 0, Math.PI);
+  ctx.fill();
   return { c, ox: w / 2, oy: baseY, crownY: crownY - baseY, crownR };
 }
 
